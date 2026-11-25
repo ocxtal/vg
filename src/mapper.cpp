@@ -2840,6 +2840,19 @@ bool Mapper::pair_consistent(Alignment& aln1,
     return false;
 }
 
+/// Where the second extension of DozeuInterface::align ended. With reverse_complemented it runs
+/// toward the end of the read, otherwise toward the start.
+static pos_t xdrop_second_extension_end(const Alignment& aln, bool reverse_complemented) {
+    const Path& path = aln.path();
+    if (reverse_complemented) {
+        const Mapping& last = path.mapping(path.mapping_size() - 1);
+        pos_t end = make_pos_t(last.position());
+        get_offset(end) += mapping_from_length(last);
+        return end;
+    }
+    return make_pos_t(path.mapping(0).position());
+}
+
 pair<vector<Alignment>, vector<Alignment>> Mapper::align_paired_multi(
     const Alignment& first_mate,
     const Alignment& second_mate,
@@ -3318,34 +3331,78 @@ pair<vector<Alignment>, vector<Alignment>> Mapper::align_paired_multi(
     vector<pair<Alignment, Alignment> > pe_alns;
     vector<pair<vector<MaximalExactMatch>*, vector<MaximalExactMatch>*> > pe_cluster_ptrs;
     double mix_threshold = max_possible_score * 0.1;
-    int x = 0;
-    for (auto& p1 : aln_ptrs) {
-        //if (++x > total_multimaps) break;
-        auto& aln1a = p1->first;
-        auto& aln2a = p1->second;
-        auto cluster_ptrA = cluster_ptrs[aln_index[p1]];
-        int y = 0;
-        for (auto& p2 : aln_ptrs) {
-            //if (++y > total_multimaps) break;
-            if (p1 == p2) continue;
-            auto& aln1b = p2->first;
-            auto& aln2b = p2->second;
-            auto cluster_ptrB = cluster_ptrs[aln_index[p2]];
-            bool consistent1a2b = aln1a.score() > mix_threshold && aln2b.score() > mix_threshold && pair_consistent(aln1a, aln2b, 1e-6);
-            bool consistent1b2a = aln1b.score() > mix_threshold && aln2a.score() > mix_threshold && pair_consistent(aln1b, aln2a, 1e-6);
-            if (consistent1a2b) {
-                pe_alns.emplace_back();
-                auto& p = pe_alns.back();
-                p.first = aln1a;
-                p.second = aln2b;
-                pe_cluster_ptrs.push_back(make_pair(cluster_ptrA.first, cluster_ptrB.second));
+    if (xdrop_alignment) {
+        // X-drop alignments of a mate from different clusters are often the same alignment reached
+        // from different seeds, and pair_consistent was called for every combination of them.
+        // Alignments whose second extension ended at the same position are taken as the same; the
+        // highest-scoring one is kept.
+        auto distinct_alignments = [&](bool second_mate) {
+            map<pos_t, pair<Alignment, Alignment>*> kept;
+            for (auto& p : aln_ptrs) {
+                const Alignment& aln = second_mate ? p->second : p->first;
+                if (aln.score() <= mix_threshold) {
+                    continue;
+                }
+                // align_maybe_flip runs the X-drop aligner with reverse_complemented = false
+                auto end = xdrop_second_extension_end(aln, false);
+                auto it = kept.find(end);
+                if (it == kept.end()) {
+                    kept[end] = p;
+                } else if (aln.score() > (second_mate ? it->second->second : it->second->first).score()) {
+                    it->second = p;
+                }
             }
-            if (consistent1b2a) {
-                pe_alns.emplace_back();
-                auto& p = pe_alns.back();
-                p.first = aln1b;
-                p.second = aln2a;
-                pe_cluster_ptrs.push_back(make_pair(cluster_ptrB.first, cluster_ptrA.second));
+            vector<pair<Alignment, Alignment>*> distinct;
+            for (auto& entry : kept) {
+                distinct.push_back(entry.second);
+            }
+            return distinct;
+        };
+        auto distinct1 = distinct_alignments(false);
+        auto distinct2 = distinct_alignments(true);
+        for (auto p1 : distinct1) {
+            for (auto p2 : distinct2) {
+                if (p1 == p2) {
+                    // already a candidate pair
+                    continue;
+                }
+                if (pair_consistent(p1->first, p2->second, 1e-6)) {
+                    pe_alns.emplace_back(p1->first, p2->second);
+                    pe_cluster_ptrs.push_back(make_pair(cluster_ptrs[aln_index[p1]].first,
+                                                        cluster_ptrs[aln_index[p2]].second));
+                }
+            }
+        }
+    } else {
+        int x = 0;
+        for (auto& p1 : aln_ptrs) {
+            //if (++x > total_multimaps) break;
+            auto& aln1a = p1->first;
+            auto& aln2a = p1->second;
+            auto cluster_ptrA = cluster_ptrs[aln_index[p1]];
+            int y = 0;
+            for (auto& p2 : aln_ptrs) {
+                //if (++y > total_multimaps) break;
+                if (p1 == p2) continue;
+                auto& aln1b = p2->first;
+                auto& aln2b = p2->second;
+                auto cluster_ptrB = cluster_ptrs[aln_index[p2]];
+                bool consistent1a2b = aln1a.score() > mix_threshold && aln2b.score() > mix_threshold && pair_consistent(aln1a, aln2b, 1e-6);
+                bool consistent1b2a = aln1b.score() > mix_threshold && aln2a.score() > mix_threshold && pair_consistent(aln1b, aln2a, 1e-6);
+                if (consistent1a2b) {
+                    pe_alns.emplace_back();
+                    auto& p = pe_alns.back();
+                    p.first = aln1a;
+                    p.second = aln2b;
+                    pe_cluster_ptrs.push_back(make_pair(cluster_ptrA.first, cluster_ptrB.second));
+                }
+                if (consistent1b2a) {
+                    pe_alns.emplace_back();
+                    auto& p = pe_alns.back();
+                    p.first = aln1b;
+                    p.second = aln2a;
+                    pe_cluster_ptrs.push_back(make_pair(cluster_ptrB.first, cluster_ptrA.second));
+                }
             }
         }
     }
