@@ -3,6 +3,7 @@
  */
 
 #include "dozeu_interface.hpp"
+#include "bench_probe.hpp"
 
 // Configure dozeu:
 // We want the full length bonus included
@@ -24,6 +25,7 @@ enum { MISMATCH = 1, MATCH = 2, INS = 3, DEL = 4 };
 //#define DEBUG
 //#define DZ_PRINT_VECTOR
  
+#define DZ_PROBE_COLUMN(_spos, _epos) vg::probe::add(vg::probe::DZ_CELL_VECTORS, (_epos) - (_spos))
 #include <dozeu/dozeu.h>
 #include <iostream>
 #include <omp.h>
@@ -84,27 +86,36 @@ XdropAligner::~XdropAligner(void)
 
 dz_query_s* XdropAligner::pack_query_forward(const char* seq, const uint8_t* qual,
                                              int8_t full_length_bonus, size_t len) {
+    probe::Scope probe_scope(probe::DZ_PACK);
+    probe::add(probe::DZ_QUERY_BASES, len);
     return dz_pack_query_forward(dz, seq, full_length_bonus, len);
 }
 
 dz_query_s* XdropAligner::pack_query_reverse(const char* seq, const uint8_t* qual,
                                              int8_t full_length_bonus, size_t len) {
+    probe::Scope probe_scope(probe::DZ_PACK);
+    probe::add(probe::DZ_QUERY_BASES, len);
     return dz_pack_query_reverse(dz, seq, full_length_bonus, len);
 }
 
 const dz_forefront_s* XdropAligner::scan(const dz_query_s* query, const dz_forefront_s** forefronts,
                                          size_t n_forefronts, const char* ref, int32_t rlen,
                                          uint32_t rid, uint16_t xt) {
+    probe::Scope probe_scope(probe::DZ_SCAN);
+    probe::add_rlen(rlen);
     return dz_scan(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
 }
 
 const dz_forefront_s* XdropAligner::extend(const dz_query_s* query, const dz_forefront_s** forefronts,
                                            size_t n_forefronts, const char* ref, int32_t rlen,
                                            uint32_t rid, uint16_t xt) {
+    probe::Scope probe_scope(probe::DZ_FILL);
+    probe::add_rlen(rlen);
     return dz_extend(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
 }
 
 dz_alignment_s* XdropAligner::trace(const dz_forefront_s* forefront) {
+    probe::Scope probe_scope(probe::DZ_TRACE);
     return dz_trace(dz, forefront);
 }
 

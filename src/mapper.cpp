@@ -1,5 +1,6 @@
 #include <unordered_set>
 #include "mapper.hpp"
+#include "bench_probe.hpp"
 #include "graph.hpp"
 #include "annotation.hpp"
 #include "statistics.hpp"
@@ -2435,6 +2436,7 @@ Alignment Mapper::align_to_graph(const Alignment& aln,
                                  bool banded_global,
                                  int xdrop_alignment,
                                  bool keep_bonuses) {
+    probe::Scope probe_scope(probe::MAP_ALIGN_TO_GRAPH);
 
     // the longest path we could possibly align to (full gap and a full sequence)
     size_t target_length = aln.sequence().size() + get_aligner()->scorer->longest_detectable_gap(aln);
@@ -2649,6 +2651,7 @@ vector<pos_t> Mapper::likely_mate_positions(const Alignment& aln, bool is_first_
 pair<bool, bool> Mapper::pair_rescue(Alignment& mate1, Alignment& mate2,
                                      bool& tried1, bool& tried2,
                                      int match_score, int full_length_bonus, bool traceback, bool xdrop_alignment) {
+    probe::Scope probe_scope(probe::MAP_PAIR_RESCUE);
     auto pair_sig = signature(mate1, mate2);
     // bail out if we can't figure out how far to go
     bool rescued1 = false;
@@ -2790,6 +2793,7 @@ bool Mapper::alignments_consistent(const map<string, double>& pos1,
 bool Mapper::pair_consistent(Alignment& aln1,
                              Alignment& aln2,
                              double pval) {
+    probe::Scope probe_scope(probe::MAP_PAIR_CONSISTENT);
     if (!(aln1.score() && aln2.score())) return false;
     bool length_ok = false;
     if (xindex->get_path_count() == 0) {
@@ -2860,6 +2864,7 @@ pair<vector<Alignment>, vector<Alignment>> Mapper::align_paired_multi(
     bool only_top_scoring_pair,
     bool retrying,
     bool xdrop_alignment) {
+    probe::Scope probe_scope(probe::MAP_ALIGN_PAIRED);
 
     chrono::high_resolution_clock::time_point t1 = chrono::high_resolution_clock::now();
 
@@ -4505,6 +4510,7 @@ void Mapper::filter_and_process_multimaps(vector<Alignment>& sorted_unique_align
 }
     
 vector<Alignment> Mapper::align_multi(const Alignment& aln, int kmer_size, int stride, int max_mem_length, int band_width, int band_overlap, bool xdrop_alignment) {
+    probe::Scope probe_scope(probe::MAP_ALIGN_MULTI);
     double cluster_mq = 0;
     Alignment clean_aln;
     clean_aln.set_name(aln.name());

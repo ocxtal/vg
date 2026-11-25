@@ -8,6 +8,7 @@
 #include <utility>
  
 #include "dozeu_interface.hpp"
+#include "bench_probe.hpp"
  
 // Configure dozeu:
 // We want the full length bonus included
@@ -625,6 +626,8 @@ void DozeuInterface::align(Alignment& alignment, const HandleGraph& graph, const
                            int8_t left_full_length_bonus, int8_t right_full_length_bonus,
                            uint16_t max_gap_length)
 {
+    probe::Scope probe_scope(probe::DZ_ALIGN);
+    probe::add(probe::DZ_ALIGN_QUERY_BASES, alignment.sequence().size());
 
     const OrderedGraph ordered_graph(graph, order);
     
@@ -739,6 +742,8 @@ void DozeuInterface::align_downward(Alignment& alignment, const OrderedGraph& gr
 void DozeuInterface::align_pinned(Alignment& alignment, const HandleGraph& g, bool pin_left,
                                   int8_t full_length_bonus, uint16_t max_gap_length)
 {
+    probe::Scope probe_scope(probe::DZ_ALIGN);
+    probe::add(probe::DZ_ALIGN_QUERY_BASES, alignment.sequence().size());
     // Compute our own topological order
     vector<handle_t> order = handlealgs::lazy_topological_order(&g);
     
