@@ -16,7 +16,7 @@ namespace {
 
 const char* id_names[NUM_IDS] = {
     "map_align_multi", "map_align_paired", "map_pair_consistent", "map_pair_rescue", "map_align_to_graph", "gssw_align", "gssw_graph", "gssw_fill", "gssw_trace",
-    "dz_align", "dz_pack", "dz_fill", "dz_scan", "dz_trace"
+    "dz_align", "dz_pack", "dz_fill", "dz_scan", "dz_trace", "dz_order"
 };
 
 const char* counter_names[NUM_COUNTERS] = {

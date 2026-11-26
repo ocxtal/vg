@@ -851,8 +851,12 @@ void Aligner::align_global_banded_multi(Alignment& alignment, vector<Alignment>&
 void Aligner::align_xdrop(Alignment& alignment, const HandleGraph& g, const vector<MaximalExactMatch>& mems,
                           bool reverse_complemented, uint16_t max_gap_length) const
 {
-    align_xdrop(alignment, g, handlealgs::lazier_topological_order(&g), mems, reverse_complemented,
-                max_gap_length);
+    vector<handle_t> order;
+    {
+        probe::Scope probe_scope(probe::DZ_ORDER);
+        order = handlealgs::lazier_topological_order(&g);
+    }
+    align_xdrop(alignment, g, order, mems, reverse_complemented, max_gap_length);
 }
 
 void Aligner::align_xdrop(Alignment& alignment, const HandleGraph& g, const vector<handle_t>& order,
@@ -1355,7 +1359,12 @@ void QualAdjAligner::align_global_banded_multi(Alignment& alignment, vector<Alig
 void QualAdjAligner::align_xdrop(Alignment& alignment, const HandleGraph& g, const vector<MaximalExactMatch>& mems,
                                  bool reverse_complemented, uint16_t max_gap_length) const
 {
-    align_xdrop(alignment, g, handlealgs::lazier_topological_order(&g), mems, reverse_complemented, max_gap_length);
+    vector<handle_t> order;
+    {
+        probe::Scope probe_scope(probe::DZ_ORDER);
+        order = handlealgs::lazier_topological_order(&g);
+    }
+    align_xdrop(alignment, g, order, mems, reverse_complemented, max_gap_length);
 }
 
 void QualAdjAligner::align_xdrop(Alignment& alignment, const HandleGraph& g, const vector<handle_t>& order,

@@ -32,6 +32,7 @@ enum Id : int {
     DZ_FILL,
     DZ_SCAN,
     DZ_TRACE,
+    DZ_ORDER,
     NUM_IDS
 };
 
