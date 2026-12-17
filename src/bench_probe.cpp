@@ -10,23 +10,22 @@
 namespace vg {
 namespace probe {
 
-Slot slots[MAX_THREADS];
+thread_local constinit Totals totals = {};
 
 namespace {
 
 const char* id_names[NUM_IDS] = {
-    "map_align_multi", "map_align_paired", "map_pair_consistent", "map_pair_rescue", "map_align_to_graph", "gssw_align", "gssw_graph", "gssw_fill", "gssw_trace",
-    "dz_align", "dz_pack", "dz_fill", "dz_scan", "dz_trace", "dz_order"
+    "map_align_paired", "gssw_align", "gssw_fill", "gssw_trace",
+    "dz_align", "dz_fill", "dz_scan", "dz_trace", "dz_order"
 };
 
 const char* counter_names[NUM_COUNTERS] = {
-    "gssw_cells", "gssw_nodes", "dz_fill_bases", "dz_query_bases", "dz_cell_vectors",
-    "dz_rlen_1", "dz_rlen_2_4", "dz_rlen_5_8", "dz_rlen_9_16", "dz_rlen_17_32", "dz_rlen_33_up",
-    "gssw_align_query_bases", "dz_align_query_bases"
+    "gssw_cells", "dz_cell_vectors", "dz_fill_columns"
 };
 
 // TSC ticks are converted to seconds with the TSC rate measured against steady_clock over the
-// process lifetime.
+// process lifetime. The report runs at exit in the main thread and prints the totals of that thread
+// (in the "thread" column, always 0).
 struct Reporter {
     uint64_t tsc0;
     std::chrono::steady_clock::time_point wall0;
@@ -47,18 +46,15 @@ struct Reporter {
         }
         std::fprintf(out, "# vg bench probe: process_wall_s=%.6f ns_per_tick=%.6f\n", wall_ns * 1e-9, ns_per_tick);
         std::fprintf(out, "thread\tname\tcalls\tseconds\n");
-        for (int t = 0; t < MAX_THREADS; t++) {
-            const Slot& s = slots[t];
-            for (int i = 0; i < NUM_IDS; i++) {
-                if (s.calls[i]) {
-                    std::fprintf(out, "%d\t%s\t%llu\t%.9f\n", t, id_names[i], (unsigned long long) s.calls[i],
-                                 s.ticks[i] * ns_per_tick * 1e-9);
-                }
+        for (int i = 0; i < NUM_IDS; i++) {
+            if (totals.calls[i]) {
+                std::fprintf(out, "0\t%s\t%llu\t%.9f\n", id_names[i], (unsigned long long) totals.calls[i],
+                             totals.ticks[i] * ns_per_tick * 1e-9);
             }
-            for (int c = 0; c < NUM_COUNTERS; c++) {
-                if (s.counters[c]) {
-                    std::fprintf(out, "%d\t%s\t%llu\t0\n", t, counter_names[c], (unsigned long long) s.counters[c]);
-                }
+        }
+        for (int c = 0; c < NUM_COUNTERS; c++) {
+            if (totals.counters[c]) {
+                std::fprintf(out, "0\t%s\t%llu\t0\n", counter_names[c], (unsigned long long) totals.counters[c]);
             }
         }
         if (out != stderr) {

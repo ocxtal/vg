@@ -107,32 +107,36 @@ QualAdjXdropAligner::~QualAdjXdropAligner(void)
 
 dz_query_s* QualAdjXdropAligner::pack_query_forward(const char* seq, const uint8_t* qual,
                                                     int8_t full_length_bonus, size_t len) {
-    probe::Scope probe_scope(probe::DZ_PACK);
-    probe::add(probe::DZ_QUERY_BASES, len);
     return dz_qual_adj_pack_query_forward(dz, seq, qual, full_length_bonus, len);
 }
 
 dz_query_s* QualAdjXdropAligner::pack_query_reverse(const char* seq, const uint8_t* qual,
                                                     int8_t full_length_bonus, size_t len) {
-    probe::Scope probe_scope(probe::DZ_PACK);
-    probe::add(probe::DZ_QUERY_BASES, len);
     return dz_qual_adj_pack_query_reverse(dz, seq, qual, full_length_bonus, len);
 }
 
 const dz_forefront_s* QualAdjXdropAligner::scan(const dz_query_s* query, const dz_forefront_s** forefronts,
                                          size_t n_forefronts, const char* ref, int32_t rlen,
                                          uint32_t rid, uint16_t xt) {
-    probe::Scope probe_scope(probe::DZ_SCAN);
-    probe::add_rlen(rlen);
-    return dz_qual_adj_scan(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
+    const dz_forefront_s* forefront;
+    {
+        probe::Scope probe_scope(probe::DZ_SCAN);
+        forefront = dz_qual_adj_scan(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
+    }
+    probe::add_fill_columns(forefront, forefronts, n_forefronts);
+    return forefront;
 }
 
 const dz_forefront_s* QualAdjXdropAligner::extend(const dz_query_s* query, const dz_forefront_s** forefronts,
                                            size_t n_forefronts, const char* ref, int32_t rlen,
                                            uint32_t rid, uint16_t xt) {
-    probe::Scope probe_scope(probe::DZ_FILL);
-    probe::add_rlen(rlen);
-    return dz_qual_adj_extend(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
+    const dz_forefront_s* forefront;
+    {
+        probe::Scope probe_scope(probe::DZ_FILL);
+        forefront = dz_qual_adj_extend(dz, query, forefronts, n_forefronts, ref, rlen, rid, xt);
+    }
+    probe::add_fill_columns(forefront, forefronts, n_forefronts);
+    return forefront;
 }
 
 dz_alignment_s* QualAdjXdropAligner::trace(const dz_forefront_s* forefront) {

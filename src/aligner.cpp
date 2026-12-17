@@ -345,7 +345,6 @@ Aligner::Aligner(const int8_t* score_matrix,
 void Aligner::align_internal(Alignment& alignment, vector<Alignment>* multi_alignments, const HandleGraph& g,
                              bool pinned, bool pin_left,int32_t max_alt_alns, bool traceback_aln) const {
     probe::Scope probe_align(probe::GSSW_ALIGN);
-    probe::add(probe::GSSW_ALIGN_QUERY_BASES, alignment.sequence().size());
     // bench_start(bench);
     // check input integrity
     if (pin_left && !pinned) {
@@ -396,16 +395,12 @@ void Aligner::align_internal(Alignment& alignment, vector<Alignment>* multi_alig
     }
     
     // convert into gssw graph
-    gssw_graph* graph;
-    {
-        probe::Scope probe_scope(probe::GSSW_GRAPH);
-        graph = create_gssw_graph(*align_graph);
-    }
+    gssw_graph* graph = create_gssw_graph(*align_graph);
     
     // perform dynamic programming
+    probe::add_gssw_cells(graph, align_sequence->size());
     {
         probe::Scope probe_scope(probe::GSSW_FILL);
-        { uint64_t probe_len = 0; for (size_t probe_i = 0; probe_i < graph->size; probe_i++) probe_len += graph->nodes[probe_i]->len; probe::add(probe::GSSW_CELLS, probe_len * align_sequence->size()); probe::add(probe::GSSW_NODES, graph->size); }
         gssw_graph_fill_pinned(graph, align_sequence->c_str(),
                                scorer->nt_table, scorer->score_matrix,
                                scorer->gap_open, scorer->gap_extension, scorer->full_length_bonus,
@@ -897,7 +892,6 @@ QualAdjAligner::QualAdjAligner(const int8_t* score_matrix,
 void QualAdjAligner::align_internal(Alignment& alignment, vector<Alignment>* multi_alignments, const HandleGraph& g,
                                     bool pinned, bool pin_left, int32_t max_alt_alns, bool traceback_aln) const {
     probe::Scope probe_align(probe::GSSW_ALIGN);
-    probe::add(probe::GSSW_ALIGN_QUERY_BASES, alignment.sequence().size());
     
     // check input integrity
     if (pin_left && !pinned) {
@@ -960,20 +954,16 @@ void QualAdjAligner::align_internal(Alignment& alignment, vector<Alignment>* mul
     }
     
     // convert into gssw graph
-    gssw_graph* graph;
-    {
-        probe::Scope probe_scope(probe::GSSW_GRAPH);
-        graph = create_gssw_graph(*align_graph);
-    }
+    gssw_graph* graph = create_gssw_graph(*align_graph);
     
     int8_t front_full_length_bonus = scorer->score_full_length_bonus(true, align_sequence->begin(), align_sequence->end(), align_quality->begin());
     int8_t back_full_length_bonus = scorer->score_full_length_bonus(false, align_sequence->begin(), align_sequence->end(), align_quality->begin());
     
     // perform dynamic programming
     // offer a full length bonus on each end, or only on the left if the right end is pinned.
+    probe::add_gssw_cells(graph, align_sequence->size());
     {
         probe::Scope probe_scope(probe::GSSW_FILL);
-        { uint64_t probe_len = 0; for (size_t probe_i = 0; probe_i < graph->size; probe_i++) probe_len += graph->nodes[probe_i]->len; probe::add(probe::GSSW_CELLS, probe_len * align_sequence->size()); probe::add(probe::GSSW_NODES, graph->size); }
         gssw_graph_fill_pinned_qual_adj(graph, align_sequence->c_str(), align_quality->c_str(),
                                         scorer->nt_table, scorer->score_matrix,
                                         scorer->gap_open, scorer->gap_extension,

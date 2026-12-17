@@ -3,32 +3,27 @@
 
 /**
  * \file bench_probe.hpp
- * Per-thread timers and counters for the GSSW/dozeu benchmark. Compiled in only with
- * -DVG_BENCH_PROBE. Totals are written at exit when VG_PROBE is set (a path, or - for stderr).
+ * Timers and counters for the GSSW/dozeu benchmark. Compiled in only with -DVG_BENCH_PROBE.
+ * The totals are kept per thread and those of the main thread are written at exit when VG_PROBE is
+ * set (a path, or - for stderr), so the instrumented build is run with one thread (vg map -t 1).
  */
 
+#include <cstddef>
 #include <cstdint>
 
 #ifdef VG_BENCH_PROBE
 #include <x86intrin.h>
-#include <omp.h>
 #endif
 
 namespace vg {
 namespace probe {
 
 enum Id : int {
-    MAP_ALIGN_MULTI,
     MAP_ALIGN_PAIRED,
-    MAP_PAIR_CONSISTENT,
-    MAP_PAIR_RESCUE,
-    MAP_ALIGN_TO_GRAPH,
     GSSW_ALIGN,
-    GSSW_GRAPH,
     GSSW_FILL,
     GSSW_TRACE,
     DZ_ALIGN,
-    DZ_PACK,
     DZ_FILL,
     DZ_SCAN,
     DZ_TRACE,
@@ -38,45 +33,49 @@ enum Id : int {
 
 enum Counter : int {
     GSSW_CELLS,         // GSSW fills every cell: query length * total node length
-    GSSW_NODES,
-    DZ_FILL_BASES,
-    DZ_QUERY_BASES,
     DZ_CELL_VECTORS,    // 8 cells each
-    DZ_RLEN_1,          // dz_extend/dz_scan calls by node length
-    DZ_RLEN_2_4,
-    DZ_RLEN_5_8,
-    DZ_RLEN_9_16,
-    DZ_RLEN_17_32,
-    DZ_RLEN_33_UP,
-    GSSW_ALIGN_QUERY_BASES,
-    DZ_ALIGN_QUERY_BASES,
+    DZ_FILL_COLUMNS,    // columns filled by dz_extend/dz_scan (graph positions reached before the band became empty)
     NUM_COUNTERS
 };
 
 #ifdef VG_BENCH_PROBE
 
-constexpr int MAX_THREADS = 1024;
-
-struct alignas(64) Slot {
+struct Totals {
     uint64_t ticks[NUM_IDS];
     uint64_t calls[NUM_IDS];
     uint64_t counters[NUM_COUNTERS];
 };
 
-extern Slot slots[MAX_THREADS];
-
-inline Slot& slot() {
-    return slots[omp_get_thread_num() & (MAX_THREADS - 1)];
-}
+// Defined in bench_probe.cpp, so that every instrumented object refers to bench_probe.o and the
+// static link keeps it (with its reporter). constinit: read and written without a call.
+extern thread_local constinit Totals totals;
 
 inline void add(Counter c, uint64_t v) {
-    slot().counters[c] += v;
+    totals.counters[c] += v;
 }
 
-inline void add_rlen(int32_t rlen) {
-    uint32_t n = rlen < 0 ? -rlen : rlen;
-    add(DZ_FILL_BASES, n);
-    add(n <= 1 ? DZ_RLEN_1 : n <= 4 ? DZ_RLEN_2_4 : n <= 8 ? DZ_RLEN_5_8 : n <= 16 ? DZ_RLEN_9_16 : n <= 32 ? DZ_RLEN_17_32 : DZ_RLEN_33_UP, 1);
+// Cells of a GSSW fill: total node length of the subgraph * query length.
+template <typename Graph>
+inline void add_gssw_cells(const Graph* graph, uint64_t query_length) {
+    uint64_t len = 0;
+    for (size_t i = 0; i < graph->size; i++) {
+        len += graph->nodes[i]->len;
+    }
+    add(GSSW_CELLS, len * query_length);
+}
+
+// Columns filled by a dz_extend/dz_scan call: dozeu sets rsum of the returned forefront to the
+// largest rsum of the incoming forefronts plus the columns filled in the call.
+template <typename Forefront>
+inline void add_fill_columns(const Forefront* out, const Forefront* const* in, size_t n) {
+    if (out == nullptr) {
+        return;
+    }
+    uint32_t base = 0;
+    for (size_t i = 0; i < n; i++) {
+        base = in[i]->rsum > base ? in[i]->rsum : base;
+    }
+    add(DZ_FILL_COLUMNS, out->rsum - base);
 }
 
 struct Scope {
@@ -84,16 +83,16 @@ struct Scope {
     uint64_t t0;
     explicit Scope(Id i) : id(i), t0(__rdtsc()) {}
     ~Scope() {
-        Slot& s = slot();
-        s.ticks[id] += __rdtsc() - t0;
-        s.calls[id]++;
+        totals.ticks[id] += __rdtsc() - t0;
+        totals.calls[id]++;
     }
 };
 
 #else
 
 inline void add(Counter, uint64_t) {}
-inline void add_rlen(int32_t) {}
+template <typename Graph> inline void add_gssw_cells(const Graph*, uint64_t) {}
+template <typename Forefront> inline void add_fill_columns(const Forefront*, const Forefront* const*, size_t) {}
 
 struct Scope {
     explicit Scope(Id) {}

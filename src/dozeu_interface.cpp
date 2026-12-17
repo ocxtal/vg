@@ -627,7 +627,6 @@ void DozeuInterface::align(Alignment& alignment, const HandleGraph& graph, const
                            uint16_t max_gap_length)
 {
     probe::Scope probe_scope(probe::DZ_ALIGN);
-    probe::add(probe::DZ_ALIGN_QUERY_BASES, alignment.sequence().size());
 
     const OrderedGraph ordered_graph(graph, order);
     
@@ -743,7 +742,6 @@ void DozeuInterface::align_pinned(Alignment& alignment, const HandleGraph& g, bo
                                   int8_t full_length_bonus, uint16_t max_gap_length)
 {
     probe::Scope probe_scope(probe::DZ_ALIGN);
-    probe::add(probe::DZ_ALIGN_QUERY_BASES, alignment.sequence().size());
     // Compute our own topological order
     vector<handle_t> order = handlealgs::lazy_topological_order(&g);
     
