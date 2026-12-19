@@ -687,6 +687,12 @@ void DozeuInterface::align(Alignment& alignment, const HandleGraph& graph, const
 	}
 	// fprintf(stderr, "head_node_index(%lu), rpos(%lu, %u), qpos(%u), direction(%d)\n", head_pos.node_index, head_pos.node_index, head_pos.ref_offset, head_pos.query_offset, direction);
     
+#ifdef VG_BENCH_PROBE
+    if (!mems.empty()) {
+        record_problem(alignment, ordered_graph, head_pos, reverse_complemented);
+    }
+#endif
+
     // Now that we have determined head_pos, do the downward alignment from there, and the traceback.
     align_downward(alignment, ordered_graph, {head_pos}, reverse_complemented, forefronts,
                    head_full_length_bonus, tail_full_length_bonus, max_gap_length);
@@ -700,6 +706,67 @@ void DozeuInterface::align(Alignment& alignment, const HandleGraph& graph, const
     // bench_end(bench);
 }
     
+#ifdef VG_BENCH_PROBE
+// Write the downward extension that follows as one alignment problem: the nodes reachable from the
+// head position in the order they are filled, their edges, and the part of the query to align.
+// A right-to-left extension is written reversed, so that every problem is a left-to-right
+// extension from offset 0 of node 0.
+//   P <name> <#nodes> <#edges> <query length>
+//   Q <query>
+//   N <sequence>        one per node; the index is the line order
+//   E <from> <to>       indexes of nodes
+void DozeuInterface::record_problem(const Alignment& alignment, const OrderedGraph& graph,
+                                    const graph_pos_s& head_pos, bool left_to_right)
+{
+    FILE* out = probe::record_file();
+    if (out == nullptr) {
+        return;
+    }
+    const string& seq = alignment.sequence();
+    string query = left_to_right ? seq.substr(head_pos.query_offset) : seq.substr(0, head_pos.query_offset);
+    if (!left_to_right) {
+        reverse(query.begin(), query.end());
+    }
+
+    const int64_t n = graph.order.size(), inc = left_to_right ? 1 : -1;
+    vector<int64_t> index(n, -1);
+    vector<string> nodes;
+    vector<pair<int64_t, int64_t>> edges;
+    for (int64_t i = head_pos.node_index; i >= 0 && i < n; i += inc) {
+        string node_seq = graph.graph.get_sequence(graph.order[i]);
+        if (i == (int64_t) head_pos.node_index) {
+            node_seq = left_to_right ? node_seq.substr(head_pos.ref_offset) : node_seq.substr(0, head_pos.ref_offset);
+        }
+        else {
+            bool reached = false;
+            graph.for_each_neighbor(i, left_to_right, [&](size_t j) {
+                if (index[j] >= 0) {
+                    edges.emplace_back(index[j], (int64_t) nodes.size());
+                    reached = true;
+                }
+            });
+            if (!reached) {
+                continue;
+            }
+        }
+        if (!left_to_right) {
+            reverse(node_seq.begin(), node_seq.end());
+        }
+        index[i] = nodes.size();
+        nodes.push_back(std::move(node_seq));
+    }
+
+    fprintf(out, "P\t%s\t%zu\t%zu\t%zu\nQ\t%s\n", alignment.name().c_str(), nodes.size(), edges.size(),
+            query.size(), query.c_str());
+    for (const string& node_seq : nodes) {
+        fprintf(out, "N\t%s\n", node_seq.c_str());
+    }
+    for (const auto& edge : edges) {
+        fprintf(out, "E\t%ld\t%ld\n", (long) edge.first, (long) edge.second);
+    }
+}
+#endif
+
 void DozeuInterface::align_downward(Alignment& alignment, const OrderedGraph& graph, const vector<graph_pos_s>& head_positions,
                                     bool left_to_right, vector<const dz_forefront_s*>& forefronts,
                                     int8_t head_full_length_bonus, int8_t tail_full_length_bonus,

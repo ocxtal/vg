@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
 #ifdef VG_BENCH_PROBE
 #include <x86intrin.h>
@@ -77,6 +78,10 @@ inline void add_fill_columns(const Forefront* out, const Forefront* const* in, s
     }
     add(DZ_FILL_COLUMNS, out->rsum - base);
 }
+
+// File for the alignment problems recorded for the kernel comparison: the file named by
+// VG_PROBE_RECORD, opened at the first call, or nullptr when the variable is not set.
+FILE* record_file();
 
 struct Scope {
     Id id;

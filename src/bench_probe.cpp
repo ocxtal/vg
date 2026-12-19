@@ -12,6 +12,14 @@ namespace probe {
 
 thread_local constinit Totals totals = {};
 
+FILE* record_file() {
+    static FILE* file = [] {
+        const char* dest = std::getenv("VG_PROBE_RECORD");
+        return dest == nullptr || *dest == '\0' ? nullptr : std::fopen(dest, "w");
+    }();
+    return file;
+}
+
 namespace {
 
 const char* id_names[NUM_IDS] = {
@@ -59,6 +67,9 @@ struct Reporter {
         }
         if (out != stderr) {
             std::fclose(out);
+        }
+        if (record_file() != nullptr) {
+            std::fclose(record_file());
         }
     }
 };
