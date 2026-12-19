@@ -36,6 +36,8 @@ enum Counter : int {
     GSSW_CELLS,         // GSSW fills every cell: query length * total node length
     DZ_CELL_VECTORS,    // 8 cells each
     DZ_FILL_COLUMNS,    // columns filled by dz_extend/dz_scan (graph positions reached before the band became empty)
+    GSSW_FILL_COLUMNS_8BIT,     // columns filled by GSSW with 8-bit scores, up to the column of an overflow
+    GSSW_FILL_COLUMNS_16BIT,    // columns filled by GSSW with 16-bit scores (the fill again after an overflow)
     NUM_COUNTERS
 };
 

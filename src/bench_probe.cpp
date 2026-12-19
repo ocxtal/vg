@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 
+// Counted in deps/gssw/src/gssw.c (compiled with -DVG_BENCH_PROBE in CFLAGS) for this thread.
+extern "C" __thread uint64_t gssw_probe_columns[2];
+
 namespace vg {
 namespace probe {
 
@@ -28,7 +31,7 @@ const char* id_names[NUM_IDS] = {
 };
 
 const char* counter_names[NUM_COUNTERS] = {
-    "gssw_cells", "dz_cell_vectors", "dz_fill_columns"
+    "gssw_cells", "dz_cell_vectors", "dz_fill_columns", "gssw_fill_columns_8bit", "gssw_fill_columns_16bit"
 };
 
 // TSC ticks are converted to seconds with the TSC rate measured against steady_clock over the
@@ -53,6 +56,8 @@ struct Reporter {
             return;
         }
         std::fprintf(out, "# vg bench probe: process_wall_s=%.6f ns_per_tick=%.6f\n", wall_ns * 1e-9, ns_per_tick);
+        totals.counters[GSSW_FILL_COLUMNS_8BIT] = gssw_probe_columns[0];
+        totals.counters[GSSW_FILL_COLUMNS_16BIT] = gssw_probe_columns[1];
         std::fprintf(out, "thread\tname\tcalls\tseconds\n");
         for (int i = 0; i < NUM_IDS; i++) {
             if (totals.calls[i]) {
