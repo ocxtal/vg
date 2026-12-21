@@ -64,7 +64,7 @@ PKG_CONFIG_HEADER_DEPS :=
 # always be in the right order, so our bundled dependencies replace system
 # ones.
 # DO NOT use CPPFLAGS; use this instead.
-CXXFLAGS := -O3 -Werror=return-type -ggdb -g $(CXXFLAGS) $(CPPFLAGS)
+CXXFLAGS := -O3 -Werror=return-type -ggdb -g -DVG_BENCH_PROBE $(CXXFLAGS) $(CPPFLAGS)
 # Keep dependency generation flags for just our own sources
 DEPGEN_FLAGS := -MMD -MP
 
@@ -825,7 +825,7 @@ $(LIB_DIR)/libvcflib%a $(LIB_DIR)/libwfa2%a: $(LIB_DIR)/libhts.a $(LIB_DIR)/libt
 # gssw reads __m128i through uint16_t* when saving the 16-bit DP matrices. gcc 15 drops those
 # stores under strict aliasing, which empties the traceback of alignments scoring 255 or more.
 $(LIB_DIR)/libgssw.a: $(GSSW_DIR)/src/gssw.c $(GSSW_DIR)/src/gssw.h
-	+cd $(GSSW_DIR) && $(MAKE) clean && CFLAGS="-fPIC -fno-strict-aliasing $(CFLAGS)" CXXFLAGS="-fPIC $(CXXFLAGS)" $(MAKE) $(FILTER) && cp lib/libgssw.a $(CWD)/$(LIB_DIR)/ && cp src/gssw.h $(CWD)/$(INC_DIR)/
+	+cd $(GSSW_DIR) && $(MAKE) clean && CFLAGS="-fPIC -fno-strict-aliasing -DVG_BENCH_PROBE $(CFLAGS)" CXXFLAGS="-fPIC $(CXXFLAGS)" $(MAKE) $(FILTER) && cp lib/libgssw.a $(CWD)/$(LIB_DIR)/ && cp src/gssw.h $(CWD)/$(INC_DIR)/
 
 $(INC_DIR)/lru_cache.h: $(DEP_DIR)/lru_cache/*.h $(DEP_DIR)/lru_cache/*.cc
 	+cd $(DEP_DIR)/lru_cache && cp *.h* $(CWD)/$(INC_DIR)/
