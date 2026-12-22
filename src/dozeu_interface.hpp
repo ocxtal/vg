@@ -151,6 +151,10 @@ protected:
         unordered_map<handle_t, size_t> index_of;
     };
     
+    /// Write the downward extension from head_pos as a problem for the kernel comparison.
+    void record_problem(const Alignment& alignment, const OrderedGraph& graph,
+                        const graph_pos_s& head_pos, bool left_to_right);
+
     // wrappers for dozeu functions that can be used to toggle between between quality
     // adjusted and standard alignments
     virtual dz_query_s* pack_query_forward(const char* seq, const uint8_t* qual,
