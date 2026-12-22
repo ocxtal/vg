@@ -3,7 +3,7 @@
 	url = https://github.com/vgteam/vcflib.git
 [submodule "gssw"]
 	path = deps/gssw
-	url = https://github.com/vgteam/gssw.git
+	url = https://github.com/ocxtal/gssw.git
 [submodule "bash-tap"]
 	path = deps/bash-tap
 	url = https://github.com/illusori/bash-tap.git
@@ -60,7 +60,7 @@
 	url = https://github.com/ebiggers/libdeflate.git
 [submodule "deps/dozeu"]
 	path = deps/dozeu
-	url = https://github.com/vgteam/dozeu.git
+	url = https://github.com/ocxtal/dozeu.git
 [submodule "deps/libhandlegraph"]
 	path = deps/libhandlegraph
 	url = https://github.com/vgteam/libhandlegraph.git
